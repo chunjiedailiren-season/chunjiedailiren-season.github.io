@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部署链路验证</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;
+       background:radial-gradient(1200px 600px at 50% -10%,#1b2a4a,#08090c 60%);
+       color:#e8ecf4;font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .card{padding:48px 44px;border-radius:20px;background:rgba(255,255,255,.04);
+        border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(12px);
+        box-shadow:0 24px 80px rgba(0,0,0,.45);max-width:560px}
+  .tag{font-size:12px;letter-spacing:.22em;color:#7ea2ff;text-transform:uppercase}
+  h1{margin:14px 0 10px;font-size:30px;line-height:1.25}
+  p{margin:0 0 18px;color:#9aa6bd;line-height:1.75;font-size:14px}
+  ul{margin:0;padding-left:18px;color:#9aa6bd;font-size:14px;line-height:1.9}
+  code{background:rgba(126,162,255,.14);color:#b9ccff;padding:2px 6px;border-radius:6px;font-size:13px}
+  .ok{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:8px 14px;
+      border-radius:999px;background:rgba(46,204,113,.12);color:#5fe08f;font-size:13px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#5fe08f;box-shadow:0 0 10px #5fe08f}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="tag">GitHub Pages</div>
+    <h1>部署链路已打通</h1>
+    <p>这个页面是用 GitHub Pages 直接托管的静态页：没有服务器、没有 CDN 配置、没有备案，地址就是仓库给的那个域名。</p>
+    <ul>
+      <li>入口文件 <code>index.html</code> 在仓库根目录</li>
+      <li>资源全部相对路径，换目录不会 404</li>
+      <li>没有中间页，没有登录墙，打开即见</li>
+    </ul>
+    <div class="ok"><span class="dot"></span>如果能看到这行字，剩下的只是把内容换掉</div>
+  </main>
+</body>
+</html>
