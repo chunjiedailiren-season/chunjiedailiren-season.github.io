@@ -1,39 +1,587 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>部署链路验证</title>
-<style>
-  :root{color-scheme:dark}
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;
-       background:radial-gradient(1200px 600px at 50% -10%,#1b2a4a,#08090c 60%);
-       color:#e8ecf4;font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
-  .card{padding:48px 44px;border-radius:20px;background:rgba(255,255,255,.04);
-        border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(12px);
-        box-shadow:0 24px 80px rgba(0,0,0,.45);max-width:560px}
-  .tag{font-size:12px;letter-spacing:.22em;color:#7ea2ff;text-transform:uppercase}
-  h1{margin:14px 0 10px;font-size:30px;line-height:1.25}
-  p{margin:0 0 18px;color:#9aa6bd;line-height:1.75;font-size:14px}
-  ul{margin:0;padding-left:18px;color:#9aa6bd;font-size:14px;line-height:1.9}
-  code{background:rgba(126,162,255,.14);color:#b9ccff;padding:2px 6px;border-radius:6px;font-size:13px}
-  .ok{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:8px 14px;
-      border-radius:999px;background:rgba(46,204,113,.12);color:#5fe08f;font-size:13px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#5fe08f;box-shadow:0 0 10px #5fe08f}
-</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>任务工作台</title>
+<link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-  <main class="card">
-    <div class="tag">GitHub Pages</div>
-    <h1>部署链路已打通</h1>
-    <p>这个页面是用 GitHub Pages 直接托管的静态页：没有服务器、没有 CDN 配置、没有备案，地址就是仓库给的那个域名。</p>
-    <ul>
-      <li>入口文件 <code>index.html</code> 在仓库根目录</li>
-      <li>资源全部相对路径，换目录不会 404</li>
-      <li>没有中间页，没有登录墙，打开即见</li>
-    </ul>
-    <div class="ok"><span class="dot"></span>如果能看到这行字，剩下的只是把内容换掉</div>
-  </main>
+<body class="booting tab-tasks">
+
+<header class="topbar">
+  <span id="brand" class="brand" title="技能管节点 · 编排管流程 · 模板管内容 · 预设管风格">任务工作台</span>
+  <label class="model-label" for="modelSelect">模型</label>
+  <select id="modelSelect">
+    <option value="deepseek-flash">deepseek-flash</option>
+    <option value="deepseek-v4-pro">deepseek-v4-pro</option>
+  </select>
+  <span id="statusText" class="global-status">就绪</span>
+  <span class="topbar-hint">技能 → 编排 → 任务 · 模板/预设修饰输入</span>
+</header>
+
+<main id="layout" class="layout">
+  <aside class="panel panel-left">
+    <div class="side-tabs" role="tablist" aria-label="侧栏">
+      <button id="sideTabTasks" class="tab active" type="button" role="tab">任务</button>
+      <button id="sideTabSkills" class="tab" type="button" role="tab">技能</button>
+      <button id="sideTabGroups" class="tab" type="button" role="tab">编排</button>
+      <button id="sideTabTemplates" class="tab" type="button" role="tab">模板</button>
+      <button id="sideTabPresets" class="tab" type="button" role="tab">预设</button>
+    </div>
+
+    <!-- 任务左栏 -->
+    <div id="sidePanelTasks" class="side-panel">
+      <div class="panel-head">
+        <h2>任务</h2>
+        <button id="addTaskBtn" class="small" type="button">+ 新建</button>
+      </div>
+      <div id="taskList" class="list"></div>
+    </div>
+
+    <!-- 技能左栏（页面内还有完整技能轨；这里给库概览） -->
+    <div id="sidePanelSkills" class="side-panel hidden">
+      <div class="panel-head">
+        <h2>技能</h2>
+      </div>
+      <div id="skillSideSummary" class="side-summary"></div>
+    </div>
+
+    <!-- 编排左栏（页面内还有完整编排列表；这里给库概览） -->
+    <div id="sidePanelGroups" class="side-panel hidden">
+      <div class="panel-head">
+        <h2>编排</h2>
+      </div>
+      <div id="groupSideSummary" class="side-summary"></div>
+    </div>
+
+    <!-- 内容模板库左轨 -->
+    <div id="sidePanelTemplates" class="side-panel hidden">
+      <div class="panel-head">
+        <h2>内容模板库</h2>
+        <button id="addTemplateBtn" class="small" type="button">+ 新建模板</button>
+      </div>
+      <div class="rail-tools">
+        <input id="templateSearch" type="text" placeholder="搜索模板 / 分类 / 正文…" spellcheck="false">
+        <div class="rail-tool-row">
+          <button id="templateRailImportBtn" class="small" type="button">导入 JSON</button>
+        </div>
+      </div>
+      <div id="templateCategoryList" class="rail-list"></div>
+      <div class="rail-foot">
+        <span id="templateCountHint" class="rail-count"></span>
+      </div>
+    </div>
+
+    <!-- 风格库左轨 -->
+    <div id="sidePanelPresets" class="side-panel hidden">
+      <div class="panel-head">
+        <h2>预设库</h2>
+        <button id="addPresetBtn" class="small" type="button">+ 预设</button>
+      </div>
+      <div class="rail-tools">
+        <input id="presetSearch" type="text" placeholder="搜索预设 / 内容…" spellcheck="false">
+      </div>
+      <div id="presetGroupList" class="rail-list"></div>
+      <div class="rail-foot">
+        <span id="presetCountHint" class="rail-count"></span>
+        <button id="addPresetGroupBtn" class="small" type="button">+ 分组</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="center">
+    <!-- ══ 任务视图：项目墙 + 输入区（任务页三栏工作区） ══ -->
+    <div id="taskView" class="view">
+      <div class="center-head">
+        <div class="detail-title">
+          <h2 id="taskTitle">任务</h2>
+          <div id="taskMeta" class="muted"></div>
+        </div>
+        <div id="taskActions" class="head-actions">
+          <span id="taskActionExtra" class="head-actions-extra"></span>
+        </div>
+      </div>
+      <div class="taxonomy-filter-bar">
+        <span class="taxonomy-filter-label">筛选</span>
+        <select id="taskRoleFilter" class="taxonomy-filter-select" title="按角色筛选任务"></select>
+        <select id="taskSeriesFilter" class="taxonomy-filter-select" title="按分系筛选任务"></select>
+        <span id="taskTaxonomyBadges" class="taxonomy-badges"></span>
+        <span class="toolbar-grow"></span>
+        <span id="taskFilterHint" class="muted"></span>
+      </div>
+      <div class="projects-area">
+        <div id="projectGrid" class="projects-grid"></div>
+        <div id="projectEmpty" class="empty hidden"></div>
+      </div>
+      <div id="composerSplitter" class="splitter-h" role="separator" aria-orientation="horizontal" title="拖动调整输入区高度"></div>
+      <div class="composer">
+        <textarea id="newProjectInput" placeholder="输入这次要做的事…（Ctrl+Enter 运行）" spellcheck="false"></textarea>
+        <div id="newPresetChips" class="preset-chips"></div>
+        <div class="composer-row">
+          <div class="composer-left">
+            <span id="newStatus" class="status">就绪</span>
+            <button id="openStylePickerBtn" class="small style-trigger" type="button">预设</button>
+            <span id="newStyleSummary" class="style-summary"></span>
+            <button id="openInputTemplateBtn" class="small template-trigger" type="button">输入模板</button>
+            <button id="newPickStepsBtn" class="small" type="button">运行步骤：全部</button>
+            <select id="newModeSelect" class="mode-select" title="自动：一次跑完；逐步：每层停下确认">
+              <option value="auto">自动</option>
+              <option value="step">逐步</option>
+            </select>
+            <span id="newRunHint" class="run-hint"></span>
+          </div>
+          <div class="run-wrap">
+            <button id="newRunBtn" class="primary" type="button">运行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 项目详情 ══ -->
+    <div id="projectDetailView" class="view hidden">
+      <div class="center-head">
+        <button id="backBtn" class="small" type="button">← 返回</button>
+        <div class="detail-title">
+          <div id="detailName" class="name">项目</div>
+          <div id="detailMeta" class="muted"></div>
+        </div>
+        <span id="detailStatus" class="status-badge">空闲</span>
+        <span id="detailTaskLabel" class="muted head-task-label"></span>
+        <button id="stopRunBtn" class="small danger hidden" type="button">停止</button>
+        <button id="deleteProjectBtn" class="small" type="button">删除项目</button>
+      </div>
+      <div class="detail-scroll">
+        <div id="messages" class="messages"></div>
+        <div id="finalBox" class="final-box hidden">
+          <div class="final-head">
+            <strong>最终结果</strong>
+            <span class="muted">产物架可整段复制进下一次输入</span>
+            <button id="copyShelfBtn" class="small" type="button">复制产物架</button>
+          </div>
+          <div id="finalText" class="final-text"></div>
+        </div>
+        <div id="warningBox" class="warning-box hidden"></div>
+        <div id="artifactPanel" class="artifact-panel hidden">
+          <div class="artifact-head">产物</div>
+          <div id="artifactList" class="artifact-list"></div>
+        </div>
+      </div>
+      <div id="projectComposerSplitter" class="splitter-h" role="separator" aria-orientation="horizontal" title="拖动调整输入区高度"></div>
+      <div class="composer">
+        <textarea id="projectInput" placeholder="补充意见，或开始新一轮运行…（Ctrl+Enter）" spellcheck="false"></textarea>
+        <div id="projectPresetChips" class="preset-chips"></div>
+        <div class="composer-row">
+          <div class="composer-left">
+            <span id="projectStatus" class="status">就绪</span>
+            <button id="projectOpenStylePickerBtn" class="small style-trigger" type="button">预设</button>
+            <span id="projectAppliedPresets" class="applied-presets"></span>
+            <button id="projectOpenInputTemplateBtn" class="small template-trigger" type="button">输入模板</button>
+            <button id="projectPickStepsBtn" class="small" type="button">运行步骤：全部</button>
+            <select id="projectModeSelect" class="mode-select" title="自动：一次跑完；逐步：每层停下确认">
+              <option value="auto">自动</option>
+              <option value="step">逐步</option>
+            </select>
+            <span id="projectRunHint" class="run-hint"></span>
+          </div>
+          <div class="run-wrap">
+            <button id="projectRunBtn" class="primary" type="button">运行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 技能库（技能页）：全宽主从，按 role/series 筛选 ══ -->
+    <div id="skillView" class="view skill-page hidden">
+      <div class="library-hero skill-hero">
+        <div class="hero-kicker">SKILL LIBRARY</div>
+        <h2 id="skillHeroTitle">技能库</h2>
+        <p id="skillHeroSub"></p>
+      </div>
+      <div id="skillToolbar" class="library-toolbar skill-toolbar">
+        <input id="skillSearch" type="text" placeholder="搜索技能名 / 描述 / 提示词…" spellcheck="false">
+        <button id="skillNewBtn" class="small primary" type="button">+ 新建技能</button>
+        <span class="toolbar-grow"></span>
+        <span id="skillCountHint" class="muted"></span>
+      </div>
+      <div class="skill-layout">
+        <aside id="skillRail" class="skill-rail"></aside>
+        <section class="skill-main">
+          <div id="skillList" class="skill-list"></div>
+          <div id="skillDetail" class="skill-detail">
+            <div class="skill-detail-head">
+              <div class="skill-detail-titles">
+                <h3 id="skillDetailTitle">技能</h3>
+                <div id="skillDetailMeta" class="template-detail-meta"></div>
+                <div id="skillDetailBadges" class="taxonomy-badges"></div>
+              </div>
+              <div class="skill-detail-actions">
+                <button id="skillEditBtn" class="small" type="button">编辑</button>
+                <button id="skillCopyBtn" class="small" type="button">复制</button>
+                <button id="skillAddToTaskBtn" class="small" type="button">加入当前任务</button>
+                <button id="skillDeleteBtn" class="small danger" type="button">删除</button>
+              </div>
+            </div>
+            <div id="skillDetailContent" class="skill-detail-content"></div>
+            <div id="skillEditor" class="skill-editor hidden">
+              <div class="skill-editor-grid">
+                <div class="field">
+                  <label class="field-label" for="skillNameInput">技能名称</label>
+                  <input id="skillNameInput" type="text" placeholder="例如：镜头卡·九行">
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label class="field-label" for="skillRoleSelect">角色 role</label>
+                    <select id="skillRoleSelect"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="skillSeriesSelect">分系 series</label>
+                    <select id="skillSeriesSelect"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="skillKindSelect">经济 kind</label>
+                    <select id="skillKindSelect">
+                      <option value="ask">收敛 ask（默认）</option>
+                      <option value="fanout">发散 fanout</option>
+                      <option value="panel">合议 panel</option>
+                      <option value="check">校核 check</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="skillDescInput">描述</label>
+                  <textarea id="skillDescInput" class="short" placeholder="一句话说明这个技能解决什么问题"></textarea>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="skillPromptTextarea">系统提示词 prompt</label>
+                  <textarea id="skillPromptTextarea" class="tall" spellcheck="false" placeholder="技能的系统提示词…"></textarea>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="skillQuestionTextarea">问题模板 question</label>
+                  <textarea id="skillQuestionTextarea" class="tall" spellcheck="false" placeholder="技能的问题模板，可含 {input} {user_input} {out:名称} 等变量"></textarea>
+                </div>
+              </div>
+              <div class="skill-editor-actions">
+                <button id="skillSaveBtn" class="primary" type="button">保存技能</button>
+                <button id="skillCancelBtn" type="button">取消</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ══ 编排（任务组页）：任务组列表 + 阶段编辑器 + 编排包 runbook ══ -->
+    <div id="groupView" class="view group-page hidden">
+      <div class="library-hero group-hero">
+        <div class="hero-kicker">ORCHESTRATION</div>
+        <h2 id="groupHeroTitle">编排</h2>
+        <p id="groupHeroSub"></p>
+      </div>
+      <div class="group-toolbar">
+        <button id="groupNewBtn" class="small primary" type="button">+ 新建任务组</button>
+        <span class="toolbar-grow"></span>
+        <span id="groupCountHint" class="muted"></span>
+      </div>
+      <div class="group-layout">
+        <div id="groupList" class="group-list"></div>
+        <section id="groupDetail" class="group-detail">
+          <div class="group-detail-head">
+            <div class="group-detail-title-field">
+              <label class="field-label" for="groupDetailTitle">任务组名称</label>
+              <input id="groupDetailTitle" type="text" placeholder="例如：短剧从剧本到分镜">
+            </div>
+            <div class="group-detail-series">
+              <label class="field-label" for="groupSeriesSelect">分系 series</label>
+              <select id="groupSeriesSelect"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="groupDescInput">描述</label>
+            <textarea id="groupDescInput" class="short" placeholder="这条跨角色互补流程解决什么问题"></textarea>
+          </div>
+          <div class="group-stages-head">
+            <strong>阶段（按顺序编排）</strong>
+            <button id="groupStageAddBtn" class="small" type="button">+ 添加阶段</button>
+          </div>
+          <div id="groupStages" class="group-stages"></div>
+          <div class="group-detail-actions">
+            <button id="groupSaveBtn" class="primary" type="button">保存编排</button>
+            <button id="groupExportBtn" class="small" type="button">导出编排包</button>
+            <button id="groupCopyRunbookBtn" class="small" type="button">复制 runbook</button>
+            <button id="groupDeleteBtn" class="small danger" type="button">删除任务组</button>
+          </div>
+          <div id="groupOrchestrationPreview" class="group-orchestration-preview"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ══ 内容模板库（模板页）：左轨 + 主从文档（列表 / 正文详情） ══ -->
+    <div id="templateView" class="view content-library hidden">
+      <div id="templateHero" class="library-hero content-hero">
+        <div class="hero-kicker">CONTENT TEMPLATE LIBRARY</div>
+        <h2 id="templateHeroTitle">内容模板库</h2>
+        <p id="templateHeroSub"></p>
+      </div>
+      <div id="templateToolbar" class="library-toolbar content-toolbar">
+        <button id="templateNewBtn" class="small" type="button">+ 新建模板</button>
+        <button id="templateImportBtn" class="small" type="button">导入 JSON</button>
+        <span class="toolbar-grow"></span>
+        <label class="toolbar-label" for="templateRoleFilter">角色</label>
+        <select id="templateRoleFilter" class="taxonomy-filter-select"></select>
+        <label class="toolbar-label" for="templateSeriesFilter">分系</label>
+        <select id="templateSeriesFilter" class="taxonomy-filter-select"></select>
+        <label class="toolbar-label" for="templateBuiltinFilter">来源</label>
+        <select id="templateBuiltinFilter">
+          <option value="all">全部模板</option>
+          <option value="builtin">内置模板</option>
+          <option value="custom">自定义模板</option>
+        </select>
+        <label class="toolbar-label" for="templateSortSelect">排序</label>
+        <select id="templateSortSelect">
+          <option value="recent">最近更新</option>
+          <option value="name">名称</option>
+          <option value="category">分类</option>
+        </select>
+      </div>
+      <div id="templateLibrary" class="template-library">
+        <div id="templateListPane" class="template-list-pane">
+          <div id="templateList" class="template-list"></div>
+          <div id="templateEmpty" class="library-empty hidden"></div>
+        </div>
+        <div id="templateDetailPane" class="template-detail-pane">
+          <div class="template-detail-head">
+            <div class="template-detail-titles">
+              <h3 id="templateDetailTitle">内容模板</h3>
+              <div id="templateDetailMeta" class="template-detail-meta"></div>
+              <div id="templateTaxonomyBadges" class="taxonomy-badges"></div>
+            </div>
+            <div id="templateDetailActions" class="template-detail-actions">
+              <button id="templateEditBtn" class="small" type="button">编辑</button>
+              <button id="templateCopyBtn" class="small" type="button">复制</button>
+              <button id="templateExportBtn" class="small" type="button">导出 JSON</button>
+              <button id="templateDeleteBtn" class="small danger" type="button">删除</button>
+            </div>
+          </div>
+          <div class="template-detail-scroll">
+            <div id="templateDetailContent" class="template-doc-content"></div>
+            <div id="templateDetailExample" class="template-doc-example hidden"></div>
+            <div id="templateVariables" class="template-variables"></div>
+            <div id="templateEditor" class="template-editor hidden">
+              <div class="template-editor-grid">
+                <div class="field">
+                  <label class="field-label" for="templateNameInput">名称</label>
+                  <input id="templateNameInput" type="text" placeholder="例如：镜头卡·九行">
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label class="field-label" for="templateCategoryInput">分类</label>
+                    <input id="templateCategoryInput" type="text" placeholder="例如：影视分镜">
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="templateScopeSelect">套用范围 scope</label>
+                    <select id="templateScopeSelect">
+                      <option value="prompt">系统提示词 · prompt</option>
+                      <option value="question">问题模板 · question</option>
+                      <option value="input">项目输入 · input</option>
+                      <option value="any">通用 · any</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="templateRoleSelect">角色 role</label>
+                    <select id="templateRoleSelect"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="templateSeriesSelect">分系 series</label>
+                    <select id="templateSeriesSelect"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="templateDescInput">描述</label>
+                  <textarea id="templateDescInput" class="short" placeholder="一句话说明这段内容结构解决什么问题"></textarea>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="templateContentTextarea">正文（必填，可含引擎变量）</label>
+                  <textarea id="templateContentTextarea" class="tall" spellcheck="false"
+                    placeholder="正文结构……可含 {user_input} {input} {out:名称} {step:N} {lens} {presets}"></textarea>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="templateExampleTextarea">示例（可选，只展示不参与套用）</label>
+                  <textarea id="templateExampleTextarea" class="short" spellcheck="false" placeholder="给一段使用示例"></textarea>
+                </div>
+              </div>
+              <div class="template-editor-actions">
+                <button id="templateSaveBtn" class="primary" type="button">保存模板</button>
+                <button id="templateCancelBtn" type="button">取消</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 风格库（预设页）：分组轨 + 色带瓦片 + 批量操作条 ══ -->
+    <div id="presetView" class="view style-page hidden">
+      <div id="presetHero" class="library-hero style-hero">
+        <div class="hero-kicker">STYLE LIBRARY</div>
+        <h2 id="presetHeroTitle">预设库</h2>
+        <p id="presetHeroSub"></p>
+        <div id="presetStats" class="style-stats"></div>
+      </div>
+      <div id="presetToolbar" class="library-toolbar">
+        <button id="presetNewBtn" class="small" type="button">+ 新增预设</button>
+        <button id="presetMultiToggle" class="small" type="button">多选</button>
+        <span class="toolbar-grow"></span>
+        <label class="toolbar-label" for="presetRoleFilter">角色</label>
+        <select id="presetRoleFilter" class="taxonomy-filter-select"></select>
+        <label class="toolbar-label" for="presetSeriesFilter">分系</label>
+        <select id="presetSeriesFilter" class="taxonomy-filter-select"></select>
+        <label class="toolbar-label" for="presetSortSelect">排序</label>
+        <select id="presetSortSelect">
+          <option value="default">默认（固定优先）</option>
+          <option value="recent">最近更新</option>
+          <option value="name">名称</option>
+          <option value="usage">被项目使用次数</option>
+        </select>
+      </div>
+      <div id="styleBands" class="style-bands"></div>
+      <div id="presetEmpty" class="library-empty hidden"></div>
+      <div id="presetSelectionBar" class="selection-bar hidden">
+        <span id="presetSelectionCount" class="selection-count">已选 0 项</span>
+        <button id="presetBulkPin" class="small" type="button">固定</button>
+        <button id="presetBulkUnpin" class="small" type="button">取消固定</button>
+        <button id="presetBulkGroup" class="small" type="button">移动分组…</button>
+        <button id="presetBulkDelete" class="small danger" type="button">删除</button>
+        <span class="toolbar-grow"></span>
+        <button id="presetBulkClear" class="small" type="button">清空选择</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="flowSplitter" class="splitter-v" role="separator" aria-orientation="vertical" title="拖动调整右栏宽度"></div>
+
+  <aside class="panel panel-right">
+    <div class="panel-head">
+      <h2>技能图</h2>
+      <button id="addFunctionBtn" class="small" type="button">+ 添加技能</button>
+    </div>
+    <div id="functionGraph" class="flow-wrap"></div>
+    <div id="flowLegend" class="flow-legend">
+      <span class="legend-item"><i class="dot" style="background:#ff8a65"></i>发散</span>
+      <span class="legend-item"><i class="dot" style="background:#ba68c8"></i>合议</span>
+      <span class="legend-item"><i class="dot" style="background:#64b5f6"></i>收敛</span>
+      <span class="legend-item"><i class="dot" style="background:#ffb74d"></i>校核</span>
+      <span class="legend-item legend-line"><i></i>依赖</span>
+      <span class="legend-item legend-line warn"><i></i>重做目标</span>
+    </div>
+    <div class="rules-head">
+      <button id="ruleToggleBtn" class="small" type="button">规则库</button>
+      <button id="addRuleBtn" class="small" type="button">+ 规则</button>
+    </div>
+    <div id="rulesPanel" class="rules-panel">
+      <div id="rulesList" class="rules-list"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- 通用编辑对话框 -->
+<dialog id="editDialog" class="app-dialog">
+  <div class="dialog-head">
+    <h3 id="editTitle">编辑</h3>
+    <button id="editCloseBtn" class="icon-btn" type="button" title="关闭（Esc）">×</button>
+  </div>
+  <div id="editFields" class="dialog-fields"></div>
+  <div id="editStatus" class="dialog-status muted"></div>
+  <div class="dialog-actions">
+    <button id="editCancelBtn" type="button">取消</button>
+    <button id="editSaveBtn" class="primary" type="button">保存</button>
+  </div>
+</dialog>
+
+<!-- 预设快速选择器（锚定 composer） -->
+<div id="stylePickerPopover" class="style-picker hidden" role="dialog" aria-label="预设快速选择器">
+  <div class="style-picker-head">
+    <div>
+      <div class="picker-kicker">PRESET PICKER</div>
+      <strong id="stylePickerTitle">选择预设</strong>
+    </div>
+    <button id="stylePickerCloseBtn" class="icon-btn" type="button" title="关闭（Esc）">×</button>
+  </div>
+  <div class="style-picker-hint" id="stylePickerHint"></div>
+  <input id="stylePickerSearch" class="style-picker-search" type="text" placeholder="搜索名称 / 内容 / 分组…" spellcheck="false">
+  <div id="stylePickerBody" class="style-picker-body"></div>
+  <div class="style-picker-foot">
+    <button id="stylePickerPinBtn" class="small" type="button" title="把固定预设加入本次选择">带入固定项</button>
+    <span class="toolbar-grow"></span>
+    <button id="stylePickerClearBtn" class="small" type="button">清空</button>
+    <button id="stylePickerDoneBtn" class="primary" type="button">完成</button>
+  </div>
+</div>
+
+<!-- 内容模板选择器（功能提示词 / 问题模板 / 项目输入共用） -->
+<dialog id="templatePickerDialog" class="app-dialog template-picker-dialog">
+  <div class="dialog-head">
+    <div class="template-picker-heading">
+      <div class="picker-kicker">CONTENT TEMPLATE PICKER</div>
+      <h3 id="templatePickerTitle">套用模板</h3>
+    </div>
+    <button id="templatePickerCloseBtn" class="icon-btn" type="button" title="关闭（Esc）">×</button>
+  </div>
+  <div class="template-picker-toolbar">
+    <input id="templatePickerSearch" type="text" placeholder="搜索模板名称 / 正文…" spellcheck="false">
+    <select id="templatePickerCategory"></select>
+  </div>
+  <div class="template-picker-main">
+    <div id="templatePickerList" class="template-picker-list"></div>
+    <div class="template-picker-preview-pane">
+      <div id="templatePickerMeta" class="template-picker-meta"></div>
+      <pre id="templatePickerPreview" class="template-picker-preview"></pre>
+      <div id="templatePickerVariables" class="template-variables"></div>
+    </div>
+  </div>
+  <div class="dialog-actions template-picker-actions">
+    <span id="templatePickerHint" class="muted toolbar-grow"></span>
+    <button id="templatePickerCancelBtn" type="button">取消</button>
+    <button id="templatePickerReplaceBtn" class="primary" type="button">替换</button>
+    <button id="templatePickerAppendBtn" type="button">追加</button>
+  </div>
+</dialog>
+
+<div id="contextMenu" class="context-menu hidden">
+  <button data-act="edit" type="button">编辑技能</button>
+  <button data-act="copy" type="button">复制到其他任务</button>
+  <button data-act="delete" type="button">删除技能</button>
+</div>
+<div id="projectContextMenu" class="context-menu hidden">
+  <button data-act="open" type="button">打开项目</button>
+  <button data-act="rename" type="button">重命名</button>
+  <button data-act="delete" type="button">删除项目</button>
+</div>
+<div id="presetContextMenu" class="context-menu hidden">
+  <button data-act="edit" type="button">编辑预设</button>
+  <button data-act="pin" type="button">固定（默认开启）</button>
+  <button data-act="group" type="button">分组…</button>
+  <button data-act="delete" type="button">删除预设</button>
+</div>
+
+<div id="fatal" class="fatal hidden"></div>
+
+<script>
+  window.addEventListener('error', function (event) {
+    var fatal = document.getElementById('fatal');
+    if (!fatal) return;
+    var target = event.target;
+    var isScript = target && target.tagName === 'SCRIPT';
+    var isLink = target && target.tagName === 'LINK';
+    if (!isScript && !isLink && !event.message) return;
+    fatal.textContent = isScript
+      ? '页面脚本加载失败，请刷新或检查 js/ 文件。'
+      : (isLink ? '样式文件加载失败，请刷新页面。' : '页面脚本运行出错：' + (event.message || '未知错误'));
+    fatal.classList.remove('hidden');
+    document.body.classList.remove('booting');
+  }, true);
+</script>
+<script src="demo/state.js"></script>
+<script src="demo/shim.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
